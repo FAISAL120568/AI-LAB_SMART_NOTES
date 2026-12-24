@@ -35,3 +35,23 @@ class NoteTests(TestCase):
     def test_search_with_no_match_shows_message(self):
         response = self.client.get(reverse("note_list"), {"q": "zzz"})
         self.assertContains(response, "No notes found.")
+
+    def test_can_edit_a_note(self):
+        detail_url = reverse("note_detail", args=[self.note.pk])
+        edit_url = reverse("note_edit", args=[self.note.pk])
+
+        detail_response = self.client.get(detail_url)
+        self.assertContains(detail_response, "Edit")
+
+        edit_response = self.client.post(
+            edit_url,
+            {"title": "Updated title", "body": "Updated body"},
+        )
+
+        self.assertRedirects(edit_response, detail_url)
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.title, "Updated title")
+        self.assertEqual(self.note.body, "Updated body")
+
+        page_response = self.client.get(edit_url)
+        self.assertContains(page_response, "Edit note")

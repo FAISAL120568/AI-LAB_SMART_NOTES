@@ -5,6 +5,7 @@
 {% block content %}
 <h1>{{ note.title }}</h1>
 <p>{{ note.created_at|date:"j M Y" }}</p>
+<p><a href="{% url 'note_edit' note.pk %}">Edit</a></p>
 
 {{ note.body|linebreaks }}
 {% endblock %}

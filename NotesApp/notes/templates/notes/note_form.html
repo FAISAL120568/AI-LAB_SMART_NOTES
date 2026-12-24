@@ -1,9 +1,9 @@
 {% extends "notes/base.html" %}
 
-{% block title %}New note{% endblock %}
+{% block title %}{{ page_title }}{% endblock %}
 
 {% block content %}
-<h1>New note</h1>
+<h1>{{ page_title }}</h1>
 
 <form method="post">
   {% csrf_token %}
