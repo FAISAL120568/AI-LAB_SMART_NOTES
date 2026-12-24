@@ -6,5 +6,5 @@
 <h1>{{ note.title }}</h1>
 <p>{{ note.created_at|date:"j M Y" }}</p>
 
-{{ note.text|linebreaks }}
+{{ note.body|linebreaks }}
 {% endblock %}

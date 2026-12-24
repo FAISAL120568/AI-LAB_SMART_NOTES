@@ -5,7 +5,7 @@
 
 <ul>
   {% for note in notes %}
-    <li><a href="{% url 'detail' note.pk %}">{{ note.title }}</a></li>
+    <li><a href="{% url 'note_detail' note.pk %}">{{ note.title }}</a></li>
   {% empty %}
     <li>No notes found.</li>
   {% endfor %}
