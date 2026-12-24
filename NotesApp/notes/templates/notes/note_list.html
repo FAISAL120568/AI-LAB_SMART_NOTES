@@ -3,6 +3,11 @@
 {% block content %}
 <h1>Smart Notes</h1>
 
+<form method="get" action="{% url 'note_list' %}">
+  <input type="text" name="q" value="{{ query }}" placeholder="Search notes">
+  <button type="submit">Search</button>
+</form>
+
 <ul>
   {% for note in notes %}
     <li><a href="{% url 'note_detail' note.pk %}">{{ note.title }}</a></li>

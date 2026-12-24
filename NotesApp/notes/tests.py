@@ -19,3 +19,19 @@ class NoteTests(TestCase):
     def test_can_create_a_note(self):
         self.client.post(reverse("note_create"), {"title": "Django", "body": "A web framework."})
         self.assertTrue(Note.objects.filter(title="Django").exists())
+
+    def test_search_finds_words_in_the_title_and_body(self):
+        Note.objects.create(title="Shopping", body="Milk and bread")
+        response = self.client.get(reverse("note_list"), {"q": "milk"})
+        self.assertContains(response, "Shopping")
+        self.assertNotContains(response, "Python lists")
+
+    def test_empty_search_shows_all_notes(self):
+        Note.objects.create(title="Shopping", body="Milk and bread")
+        response = self.client.get(reverse("note_list"), {"q": ""})
+        self.assertContains(response, "Shopping")
+        self.assertContains(response, "Python lists")
+
+    def test_search_with_no_match_shows_message(self):
+        response = self.client.get(reverse("note_list"), {"q": "zzz"})
+        self.assertContains(response, "No notes found.")
