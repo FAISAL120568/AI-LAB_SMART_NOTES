@@ -20,4 +20,15 @@
   {% csrf_token %}
   <button type="submit">Summarize</button>
 </form>
+
+<h2>Ask about this note</h2>
+<form method="post" action="{% url 'note_ask' note.pk %}">
+  {% csrf_token %}
+  <input type="text" name="question" maxlength="300" required>
+  <button type="submit">Ask</button>
+</form>
+
+{% if answer %}
+  <div class="box"><strong>{{ question }}</strong>{{ answer|linebreaks }}</div>
+{% endif %}
 {% endblock %}

@@ -71,3 +71,29 @@ def note_summarize(request, pk):
     except AIError as error:
         messages.error(request, str(error))
     return redirect("note_detail", pk=note.pk)
+
+
+@require_POST
+def note_ask(request, pk):
+    note = get_object_or_404(Note, pk=pk)
+    question = request.POST.get("question", "").strip()[:300]
+    answer = ""
+    if question:
+        prompt = f"""Answer the question using only the note below.
+If the answer is not in the note, say "The note does not say."
+Use plain text.
+
+<note>
+{note.body}
+</note>
+
+Question: {question}"""
+        try:
+            answer = ask_ai(prompt)
+        except AIError as error:
+            messages.error(request, str(error))
+    return render(
+        request,
+        "notes/note_detail.html",
+        {"note": note, "question": question, "answer": answer},
+    )
