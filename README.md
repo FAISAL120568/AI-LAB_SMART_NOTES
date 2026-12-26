@@ -12,6 +12,10 @@ A small Django notes app with AI features. Built step by step from the "AI for D
 - Ask my notes: the AI searches all notes by itself with a tool, then answers.
 - Better title (my own feature): the AI suggests 3 titles, and I choose one with a button.
 - Friendly error messages when the AI fails. The old data is never lost.
+- Pin notes: pinned notes stay at the top of the list.
+- Green success messages after save, update, delete, summary, tags, title and pin.
+- Note counter and a friendly empty page when there are no notes or no search results.
+- Clean green and gold design with CSS animations (no JavaScript).
 
 ## Safety
 
@@ -49,7 +53,7 @@ To use the real AI, set `AI_PRACTICE_MODE=off` and put your own key in `ANTHROPI
 python manage.py test
 ```
 
-26 tests. They never call the real AI.
+35 tests. They never call the real AI.
 
 ## Check the AI answers
 

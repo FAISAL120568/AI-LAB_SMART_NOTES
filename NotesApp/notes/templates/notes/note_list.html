@@ -8,11 +8,30 @@
   <button type="submit">Search</button>
 </form>
 
-<ul>
-  {% for note in notes %}
-    <li><a href="{% url 'note_detail' note.pk %}">{{ note.title }}</a></li>
-  {% empty %}
-    <li>No notes found.</li>
-  {% endfor %}
-</ul>
+{% with total=notes|length %}
+  <p class="count">
+    <strong>{{ total }}</strong> note{{ total|pluralize }}{% if query %} for "{{ query }}"{% endif %}
+  </p>
+
+  {% if total %}
+    <ul>
+      {% for note in notes %}
+        <li{% if note.pinned %} class="pinned"{% endif %}>
+          <a href="{% url 'note_detail' note.pk %}">{{ note.title }}</a>
+          {% if note.pinned %}<span class="pin-badge">&#9733; Pinned</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="empty">
+      <p class="empty-title">No notes found.</p>
+      {% if query %}
+        <p>Try another word, or <a href="{% url 'note_list' %}">show all notes</a>.</p>
+      {% else %}
+        <p>Write your first note and it will show up here.</p>
+        <a class="empty-link" href="{% url 'note_create' %}">Create a note</a>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endwith %}
 {% endblock %}
