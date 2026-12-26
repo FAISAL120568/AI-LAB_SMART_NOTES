@@ -1,8 +1,18 @@
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods
 
 from .forms import NoteForm
 from .models import Note
+
+
+@require_http_methods(["GET", "POST"])
+def note_delete(request, pk):
+    note = get_object_or_404(Note, pk=pk)
+    if request.method == "POST":
+        note.delete()
+        return redirect("note_list")
+    return render(request, "notes/note_confirm_delete.html", {"note": note})
 
 
 def note_list(request):
