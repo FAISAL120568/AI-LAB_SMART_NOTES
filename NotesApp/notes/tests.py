@@ -102,3 +102,49 @@ class AITests(TestCase):
         self.assertContains(response, "The AI service has a problem.")
         self.note.refresh_from_db()
         self.assertEqual(self.note.summary, "Old summary")
+
+    def test_ask_about_a_note_shows_the_question_and_answer(self):
+        response = self.client.post(
+            reverse("note_ask", args=[self.note.pk]),
+            {"question": "What is a list?"},
+        )
+        self.assertContains(response, "What is a list?")
+        self.assertContains(response, "Practice mode")
+
+    @patch("notes.views.ask_ai")
+    def test_ask_with_an_empty_question_does_not_call_the_ai(self, mock_ask):
+        self.client.post(reverse("note_ask", args=[self.note.pk]), {"question": "   "})
+        mock_ask.assert_not_called()
+
+    @patch("notes.views.ask_ai")
+    def test_ask_puts_the_note_inside_note_tags(self, mock_ask):
+        mock_ask.return_value = "An answer"
+        self.client.post(reverse("note_ask", args=[self.note.pk]), {"question": "What is a list?"})
+        prompt = mock_ask.call_args[0][0]
+        self.assertIn("<note>", prompt)
+        self.assertIn("A list keeps items in order.", prompt)
+
+    def test_tags_are_saved_as_text(self):
+        self.client.post(reverse("note_tags", args=[self.note.pk]))
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.tags, "practice, mode")
+
+    @patch("notes.views.suggest_tags", side_effect=AIError("Could not get tags. Try again."))
+    def test_tags_error_shows_a_message_and_keeps_old_tags(self, mock_tags):
+        self.note.tags = "old"
+        self.note.save()
+
+        response = self.client.post(reverse("note_tags", args=[self.note.pk]), follow=True)
+
+        self.assertContains(response, "Could not get tags. Try again.")
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.tags, "old")
+
+    def test_ask_all_notes_page_shows_the_answer(self):
+        response = self.client.post(reverse("ask_notes"), {"question": "Who is Sara?"})
+        self.assertContains(response, "Who is Sara?")
+        self.assertContains(response, "Practice mode")
+
+    def test_ask_all_notes_page_opens(self):
+        response = self.client.get(reverse("ask_notes"))
+        self.assertContains(response, "Ask my notes")

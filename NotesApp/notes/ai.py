@@ -1,6 +1,10 @@
 import anthropic
+from anthropic import beta_tool
 from django.conf import settings
+from django.db.models import Q
 from pydantic import BaseModel, ValidationError
+
+from .models import Note
 
 SYSTEM = "You are a helpful study assistant. Use simple words."
 
@@ -74,3 +78,49 @@ def suggest_tags(note_text):
         raise AIError("Could not get tags. Try again.")
 
     return response.parsed_output.tags
+
+
+SEARCH_SYSTEM = """Answer questions about the user's notes.
+Search the notes first, and use only what they say.
+If the answer is not there, say "The notes do not say."
+Use plain text and short sentences."""
+
+
+@beta_tool
+def search_notes(word: str) -> str:
+    """Find notes that contain a word in the title or in the text.
+
+    Args:
+        word: One word to look for, for example "meeting".
+    """
+    print("The AI searched for:", word)
+    notes = Note.objects.filter(Q(title__icontains=word) | Q(body__icontains=word))[:5]
+    if not notes:
+        return "No notes found. Try another word."
+    return "\n\n".join(f"Title: {note.title}\n{note.body}" for note in notes)
+
+
+def ask_all_notes(question):
+    if settings.AI_PRACTICE_MODE:
+        return "Practice mode: the AI answer will appear here."
+
+    try:
+        client = anthropic.Anthropic()
+        runner = client.beta.messages.tool_runner(
+            model=settings.AI_MODEL,
+            max_tokens=2000,
+            max_iterations=5,
+            thread=False,
+            output_config={"effort": "low"},
+            system=SEARCH_SYSTEM,
+            tools=[search_notes],
+            messages=[{"role": "user", "content": question}],
+        )
+        response = runner.until_done()
+    except anthropic.APIError:
+        raise AIError("The AI could not search your notes. Try again.")
+
+    if response.stop_reason != "end_turn":
+        raise AIError("The AI did not finish its answer. Try again.")
+
+    return get_text(response)
