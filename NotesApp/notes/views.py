@@ -1,18 +1,11 @@
+from django.contrib import messages
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 
+from .ai import AIError, ask_ai
 from .forms import NoteForm
 from .models import Note
-
-
-@require_http_methods(["GET", "POST"])
-def note_delete(request, pk):
-    note = get_object_or_404(Note, pk=pk)
-    if request.method == "POST":
-        note.delete()
-        return redirect("note_list")
-    return render(request, "notes/note_confirm_delete.html", {"note": note})
 
 
 def note_list(request):
@@ -57,3 +50,24 @@ def note_edit(request, pk):
         "notes/note_form.html",
         {"form": form, "page_title": "Edit note"},
     )
+
+
+@require_http_methods(["GET", "POST"])
+def note_delete(request, pk):
+    note = get_object_or_404(Note, pk=pk)
+    if request.method == "POST":
+        note.delete()
+        return redirect("note_list")
+    return render(request, "notes/note_confirm_delete.html", {"note": note})
+
+
+@require_POST
+def note_summarize(request, pk):
+    note = get_object_or_404(Note, pk=pk)
+    prompt = f"Summarize this note in 2 short sentences. Use plain text.\n\n{note.body}"
+    try:
+        note.summary = ask_ai(prompt)
+        note.save()
+    except AIError as error:
+        messages.error(request, str(error))
+    return redirect("note_detail", pk=note.pk)

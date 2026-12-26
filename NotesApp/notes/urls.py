@@ -8,4 +8,5 @@ urlpatterns = [
     path("<int:pk>/", views.note_detail, name="note_detail"),
     path("<int:pk>/edit/", views.note_edit, name="note_edit"),
     path("<int:pk>/delete/", views.note_delete, name="note_delete"),
+    path("<int:pk>/summarize/", views.note_summarize, name="note_summarize"),
 ]

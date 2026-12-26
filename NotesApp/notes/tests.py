@@ -1,6 +1,9 @@
-from django.test import TestCase
+from unittest.mock import patch
+
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from .ai import AIError
 from .models import Note
 
 
@@ -73,3 +76,29 @@ class NoteTests(TestCase):
 
         self.assertRedirects(response, reverse("note_list"))
         self.assertFalse(Note.objects.filter(pk=self.note.pk).exists())
+
+
+@override_settings(AI_PRACTICE_MODE=True)
+class AITests(TestCase):
+    def setUp(self):
+        self.note = Note.objects.create(title="Python lists", body="A list keeps items in order.")
+
+    def test_summarize_saves_the_answer(self):
+        self.client.post(reverse("note_summarize", args=[self.note.pk]))
+        self.note.refresh_from_db()
+        self.assertIn("Practice mode", self.note.summary)
+
+    def test_summarize_needs_post(self):
+        response = self.client.get(reverse("note_summarize", args=[self.note.pk]))
+        self.assertEqual(response.status_code, 405)
+
+    @patch("notes.views.ask_ai", side_effect=AIError("The AI service has a problem."))
+    def test_ai_error_shows_a_message_and_keeps_the_old_summary(self, mock_ask):
+        self.note.summary = "Old summary"
+        self.note.save()
+
+        response = self.client.post(reverse("note_summarize", args=[self.note.pk]), follow=True)
+
+        self.assertContains(response, "The AI service has a problem.")
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.summary, "Old summary")

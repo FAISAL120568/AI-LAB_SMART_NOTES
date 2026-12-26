@@ -11,4 +11,13 @@
 </p>
 
 {{ note.body|linebreaks }}
+
+{% if note.summary %}
+  <div class="box"><strong>AI summary:</strong> {{ note.summary }}</div>
+{% endif %}
+
+<form method="post" action="{% url 'note_summarize' note.pk %}">
+  {% csrf_token %}
+  <button type="submit">Summarize</button>
+</form>
 {% endblock %}
