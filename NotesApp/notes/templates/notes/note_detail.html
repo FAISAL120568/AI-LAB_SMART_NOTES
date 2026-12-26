@@ -12,6 +12,9 @@
 
 {{ note.body|linebreaks }}
 
+<h2>AI tools</h2>
+<p><small>The AI writes these texts and can make mistakes. Your note is sent to an AI company, so do not put private data in it.</small></p>
+
 {% if note.summary %}
   <div class="box"><strong>AI summary:</strong> {{ note.summary }}</div>
 {% endif %}
@@ -21,7 +24,7 @@
   <button type="submit">Summarize</button>
 </form>
 
-<h2>Ask about this note</h2>
+<h3>Ask about this note</h3>
 <form method="post" action="{% url 'note_ask' note.pk %}">
   {% csrf_token %}
   <input type="text" name="question" maxlength="300" required>
@@ -32,10 +35,30 @@
   <div class="box"><strong>{{ question }}</strong>{{ answer|linebreaks }}</div>
 {% endif %}
 
-<h2>Tags</h2>
+<h3>Tags</h3>
 {% if note.tags %}<p>{{ note.tags }}</p>{% endif %}
 <form method="post" action="{% url 'note_tags' note.pk %}">
   {% csrf_token %}
   <button type="submit">Suggest tags</button>
 </form>
+
+<h3>Better title</h3>
+<form method="post" action="{% url 'note_titles' note.pk %}">
+  {% csrf_token %}
+  <button type="submit">Suggest titles</button>
+</form>
+
+{% if titles %}
+  <div class="box">
+    <strong>Pick a title:</strong>
+    {% for title in titles %}
+      <form method="post" action="{% url 'note_use_title' note.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="title" value="{{ title }}">
+        {{ title }}
+        <button type="submit">Use this title</button>
+      </form>
+    {% endfor %}
+  </div>
+{% endif %}
 {% endblock %}

@@ -1,9 +1,11 @@
+from io import StringIO
 from unittest.mock import patch
 
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .ai import AIError
+from .ai import MAX_NOTE_CHARS, AIError, clip
 from .models import Note
 
 
@@ -148,3 +150,43 @@ class AITests(TestCase):
     def test_ask_all_notes_page_opens(self):
         response = self.client.get(reverse("ask_notes"))
         self.assertContains(response, "Ask my notes")
+
+    def test_titles_page_shows_three_titles_without_saving_them(self):
+        response = self.client.post(reverse("note_titles", args=[self.note.pk]))
+        self.assertContains(response, "Practice title one")
+        self.assertContains(response, "Practice title two")
+        self.assertContains(response, "Practice title three")
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.title, "Python lists")
+
+    def test_use_title_changes_the_title(self):
+        self.client.post(reverse("note_use_title", args=[self.note.pk]), {"title": "Lists in Python"})
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.title, "Lists in Python")
+
+    def test_use_title_ignores_an_empty_title(self):
+        self.client.post(reverse("note_use_title", args=[self.note.pk]), {"title": "   "})
+        self.note.refresh_from_db()
+        self.assertEqual(self.note.title, "Python lists")
+
+    def test_use_title_cuts_a_very_long_title(self):
+        self.client.post(reverse("note_use_title", args=[self.note.pk]), {"title": "a" * 500})
+        self.note.refresh_from_db()
+        self.assertEqual(len(self.note.title), 200)
+
+    @patch("notes.views.ask_ai")
+    def test_a_very_long_note_is_cut_before_it_is_sent(self, mock_ask):
+        mock_ask.return_value = "An answer"
+        self.note.body = "x" * (MAX_NOTE_CHARS + 1000)
+        self.note.save()
+        self.client.post(reverse("note_summarize", args=[self.note.pk]))
+        prompt = mock_ask.call_args[0][0]
+        self.assertNotIn("x" * (MAX_NOTE_CHARS + 1), prompt)
+
+    def test_clip_keeps_short_text_as_it_is(self):
+        self.assertEqual(clip("short"), "short")
+
+    def test_check_ai_explains_that_practice_mode_is_on(self):
+        out = StringIO()
+        call_command("check_ai", stdout=out)
+        self.assertIn("Practice mode is on", out.getvalue())

@@ -3,7 +3,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .ai import AIError, ask_ai, ask_all_notes, suggest_tags
+from .ai import AIError, ask_ai, ask_all_notes, clip, suggest_tags, suggest_titles
 from .forms import NoteForm
 from .models import Note
 
@@ -64,7 +64,7 @@ def note_delete(request, pk):
 @require_POST
 def note_summarize(request, pk):
     note = get_object_or_404(Note, pk=pk)
-    prompt = f"Summarize this note in 2 short sentences. Use plain text.\n\n{note.body}"
+    prompt = f"Summarize this note in 2 short sentences. Use plain text.\n\n{clip(note.body)}"
     try:
         note.summary = ask_ai(prompt)
         note.save()
@@ -84,7 +84,7 @@ If the answer is not in the note, say "The note does not say."
 Use plain text.
 
 <note>
-{note.body}
+{clip(note.body)}
 </note>
 
 Question: {question}"""
@@ -103,11 +103,36 @@ Question: {question}"""
 def note_tags(request, pk):
     note = get_object_or_404(Note, pk=pk)
     try:
-        tags = suggest_tags(note.body)
+        tags = suggest_tags(clip(note.body))
         note.tags = ", ".join(tags)[:200]
         note.save()
     except AIError as error:
         messages.error(request, str(error))
+    return redirect("note_detail", pk=note.pk)
+
+
+@require_POST
+def note_titles(request, pk):
+    note = get_object_or_404(Note, pk=pk)
+    titles = []
+    try:
+        titles = suggest_titles(clip(note.body))
+    except AIError as error:
+        messages.error(request, str(error))
+    return render(
+        request,
+        "notes/note_detail.html",
+        {"note": note, "titles": titles},
+    )
+
+
+@require_POST
+def note_use_title(request, pk):
+    note = get_object_or_404(Note, pk=pk)
+    title = request.POST.get("title", "").strip()[:200]
+    if title:
+        note.title = title
+        note.save()
     return redirect("note_detail", pk=note.pk)
 
 

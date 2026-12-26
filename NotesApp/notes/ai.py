@@ -7,10 +7,15 @@ from pydantic import BaseModel, ValidationError
 from .models import Note
 
 SYSTEM = "You are a helpful study assistant. Use simple words."
+MAX_NOTE_CHARS = 4000
 
 
 class AIError(Exception):
     pass
+
+
+def clip(text):
+    return text[:MAX_NOTE_CHARS]
 
 
 def ask_ai(prompt):
@@ -34,6 +39,8 @@ def ask_ai(prompt):
         raise AIError("The AI service has a problem. Try again later.")
     except anthropic.APIConnectionError:
         raise AIError("Cannot reach the AI service. Check your internet.")
+
+    print("Tokens in:", response.usage.input_tokens, "out:", response.usage.output_tokens)
 
     if response.stop_reason != "end_turn":
         raise AIError("The AI did not finish its answer. Try again.")
@@ -80,6 +87,40 @@ def suggest_tags(note_text):
     return response.parsed_output.tags
 
 
+class TitleList(BaseModel):
+    titles: list[str]
+
+
+def suggest_titles(note_text):
+    if settings.AI_PRACTICE_MODE:
+        return ["Practice title one", "Practice title two", "Practice title three"]
+
+    prompt = f"""Suggest 3 better titles for the note below.
+Each title must be short and clear, with at most 8 words.
+Use only what the note says.
+
+<note>
+{note_text}
+</note>"""
+
+    try:
+        client = anthropic.Anthropic()
+        response = client.messages.parse(
+            model=settings.AI_MODEL,
+            max_tokens=2000,
+            output_config={"effort": "low"},
+            messages=[{"role": "user", "content": prompt}],
+            output_format=TitleList,
+        )
+    except (anthropic.APIError, ValidationError):
+        raise AIError("Could not get titles. Try again.")
+
+    if response.stop_reason != "end_turn":
+        raise AIError("Could not get titles. Try again.")
+
+    return response.parsed_output.titles[:3]
+
+
 SEARCH_SYSTEM = """Answer questions about the user's notes.
 Search the notes first, and use only what they say.
 If the answer is not there, say "The notes do not say."
@@ -97,7 +138,7 @@ def search_notes(word: str) -> str:
     notes = Note.objects.filter(Q(title__icontains=word) | Q(body__icontains=word))[:5]
     if not notes:
         return "No notes found. Try another word."
-    return "\n\n".join(f"Title: {note.title}\n{note.body}" for note in notes)
+    return "\n\n".join(f"Title: {note.title}\n{clip(note.body)}" for note in notes)
 
 
 def ask_all_notes(question):
