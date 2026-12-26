@@ -31,4 +31,11 @@
 {% if answer %}
   <div class="box"><strong>{{ question }}</strong>{{ answer|linebreaks }}</div>
 {% endif %}
+
+<h2>Tags</h2>
+{% if note.tags %}<p>{{ note.tags }}</p>{% endif %}
+<form method="post" action="{% url 'note_tags' note.pk %}">
+  {% csrf_token %}
+  <button type="submit">Suggest tags</button>
+</form>
 {% endblock %}
